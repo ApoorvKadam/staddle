@@ -119,6 +119,7 @@ def last_changes(f) -> dict:
 def leases(f, open_leases: set) -> list[dict]:
     """The active leases, the largest gap to the street rate first."""
     rates, changed = streets(f), last_changes(f)
+    late = {r['id']: r for r in f.past_due()}      # the same figures Collections shows, so staff see who is behind before proposing
     result = []
     for lease in f.b.leases.values():
         if lease.ended is not None:
@@ -131,7 +132,7 @@ def leases(f, open_leases: set) -> list[dict]:
         when = changed.get(lease.id)
         result.append({'id': lease.id, 'name': person['name'], 'slug': person['slug'], 'unit': lease.unit, 'size': size, 'rent': lease.rent_cents,
                        'changed': dated(when, f.today.year) if when else 'Not changed since move-in', 'street': street, 'gap': gap,
-                       'open': lease.id in open_leases})
+                       'open': lease.id in open_leases, 'late': late.get(lease.tenant)})
     return sorted(result, key=lambda r: (r['gap'] is None, -(r['gap'] or 0), r['name'], r['unit']))
 
 

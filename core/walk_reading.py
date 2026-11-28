@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 
 from . import delinquency as col
 from . import walk
-from .agent import Budget, Call, _claude
+from .agent import Budget, Call, _claude, why_not
 from .evidence import clock, day, describe, money
 from .reader import _norm, found_in
 
@@ -206,7 +206,7 @@ def read_note(client, model: str, effort: str, note: str, route: tuple[str, ...]
     content = ("The units on this walk's route: " + ", ".join(route) + "\n\n<note>\n" + note.replace("<", "&lt;") + "\n</note>")
     raw, call = _claude(client, model, effort, READ_SYSTEM, content, READ_SCHEMA, READ_MAX_TOKENS, "read_walk_note", budget or Budget())
     if raw is None:
-        return Reading(unit=chosen, refusal=f"Tilden could not read the note ({call.outcome}), so nothing was recorded.", call=call)
+        return Reading(unit=chosen, refusal=f"Tilden could not read the note ({why_not(call)}), so nothing was recorded.", call=call)
     r = check_note(raw, note, route, chosen)
     r.call, r.raw = call, raw
     return r
@@ -394,7 +394,7 @@ def investigate(client, model: str, effort: str, f, history: list[dict], run: st
                + "\n".join(f"{h['id']} [{h['kind']}] {h['text'].replace('<', '&lt;')}" for h in history) + "\n</history>")
     raw, call = _claude(client, model, effort, INVESTIGATE_SYSTEM, content, PACKET_SCHEMA, INVESTIGATE_MAX_TOKENS, "investigate_finding", budget or Budget())
     if raw is None:
-        return Investigation(f.key, run, None, f"the packet could not be read ({call.outcome})", history, call)
+        return Investigation(f.key, run, None, f"the packet could not be read: {why_not(call)}", history, call)
     sources = {h["id"]: h["text"] for h in history} | {"finding": f"{f.what} {f.why}"}
     packet, why = check_packet(raw, f.slug, {h["id"] for h in history}, facts, sources)
     return Investigation(f.key, run, packet, why, history, call, raw)
@@ -493,6 +493,6 @@ def same_fault(client, model: str, effort: str, first, second, run: str, budget:
     raw, call = _claude(client, model, effort, SAME_SYSTEM, content, SAME_SCHEMA, SAME_MAX_TOKENS, "same_fault", budget or Budget())
     pair = f"{first.id}:{second.id}"
     if raw is None:
-        return SameFault(pair, run, None, f"the answer could not be read ({call.outcome})", records, call)
+        return SameFault(pair, run, None, f"the answer could not be read: {why_not(call)}", records, call)
     reading, why = check_same(raw, records)
     return SameFault(pair, run, reading, why, records, call, raw)

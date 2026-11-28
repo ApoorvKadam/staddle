@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .agent import FLAGS, Budget, Call, _claude
+from .agent import FLAGS, Budget, Call, _claude, why_not
 from .evidence import CLAIM_KINDS
 from .reader import found_in
 
@@ -258,7 +258,7 @@ def compile_rule(client, model: str, effort: str, sentence: str, current: dict, 
                + "\n</owner_sentence>")
     raw, call = _claude(client, model, effort, SYSTEM, content, SCHEMA, MAX_TOKENS, "compile_rule", budget or Budget())
     if raw is None:
-        return Proposal("cannot", reason=f"the sentence could not be read ({call.outcome})", call=call)
+        return Proposal("cannot", reason=f"the sentence could not be read: {why_not(call)}", call=call)
     p = check(raw, sentence, current)
     p.call, p.raw = call, raw
     return p

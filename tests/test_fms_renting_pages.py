@@ -311,7 +311,7 @@ def test_a_tenants_page_shows_each_rental_step_in_words(fms_url, sim):
         fd, ident = desk_of(app, c)
         settle_walk(fd, ident)                                                               # every vacant unit is offered, five of them are used below
         before = renting_section(c.get(record_of(c, "Priya Shah")).text)                    # an existing tenant's rental from before Staddle
-        assert "Active since" in before and "From before Staddle: terms on file, no signed copy" in before
+        assert "Active since" in before and "Terms on file since" in before
         u1, u2, u3, u4, u5 = vacant(fd, ident, 5)
         tenant = new_tenant(fd, ident)
         start_rental(fd, ident, tenant, u1, card="card_ok")                                    # active, its code read back

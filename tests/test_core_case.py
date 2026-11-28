@@ -126,6 +126,24 @@ def test_the_cost_limit_sends_the_case_to_staff(world):
     assert r.calls[-1].outcome == "limit" and [o.action for o in r.outcomes] == ["hand_to_staff"]
 
 
+def test_a_failed_call_goes_to_staff_in_plain_words(world):
+    class AuthenticationError(Exception):
+        pass
+
+    class Refusing:
+        messages = None
+
+        def __init__(self):
+            self.messages = self
+
+        def create(self, **kw):
+            raise AuthenticationError("invalid key")
+    year, store = world
+    r = handle(store, "visitor:op12", "op12", phone(year, "wes"), "remove the late fee", OPERATOR, NOW, client=Refusing())
+    assert r.handed == "the message could not be read: no usable answer came back"
+    assert r.calls[0].outcome == "error: AuthenticationError"       # the exact cause stays in the call record
+
+
 def test_model_off_hands_everything_to_staff_and_changes_nothing(world):
     year, store = world
     r = handle(store, "visitor:op7", "op7", phone(year, "james"), "you charged me twice", OPERATOR, NOW, model_off=True, client=object())

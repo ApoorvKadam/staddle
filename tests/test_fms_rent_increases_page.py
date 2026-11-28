@@ -73,7 +73,7 @@ def expected_rows(fd, ident):
     return sorted(out, key=lambda r: (r[0] is None, -(r[0] or 0), r[1], r[2]))
 
 
-ROW = re.compile(r'<tr>\s*<td><a href="/tenants/[^"]+">([^<]+)</a></td>\s*<td>([A-Z]\d+)</td><td>')
+ROW = re.compile(r'<tr>\s*<td><a href="/tenants/[^"]+">([^<]+)</a>(?:<span class="fms-why">[^<]*</span>)?</td>\s*<td>([A-Z]\d+)</td><td>')
 
 
 def listed(page):

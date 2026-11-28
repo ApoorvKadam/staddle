@@ -11,8 +11,8 @@
 <dl class="fms-kpis">
   <div><dt>Occupancy</dt><dd><b>{{ (100 * rented / units)|round|int }}%</b><span>{{ rented }} of {{ units }} units rented</span></dd>
     <p class="fms-kpi-foot"><span class="fms-meter" aria-hidden="true"><i style="width: {{ (100 * rented / units)|round(1) }}%"></i></span></p></div>
-  <div><dt>Collected in {{ month.name.split(' ')[0] }}</dt><dd><b>{{ money(month.collected) }}</b><span>of {{ money(billed) }} billed</span></dd>
-    <p class="fms-kpi-foot"><span class="fms-meter" aria-hidden="true"><i style="width: {{ (100 * month.collected / billed)|round(1) if billed else 0 }}%"></i></span></p></div>
+  <div><dt>{{ month.name.split(' ')[0] }} bills paid</dt><dd><b>{{ money(month.paid) }}</b><span>of {{ money(billed) }} billed</span></dd>
+    <p class="fms-kpi-foot"><span class="fms-meter" aria-hidden="true"><i style="width: {{ (100 * month.paid / billed)|round(1) if billed else 0 }}%"></i></span></p></div>
   <div><dt>Past due</dt><dd><b>{{ money(owed) }}</b><span>{{ past|length }} tenants owe rent or fees</span></dd>
     <p class="fms-kpi-foot"><a class="fms-kpi-go" href="/collections">Open Collections {% include "icons/arrow-right.svg" %}</a></p></div>
 </dl>
