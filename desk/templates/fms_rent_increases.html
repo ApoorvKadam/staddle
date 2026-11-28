@@ -40,7 +40,7 @@
   <div class="fms-scroll" tabindex="0" role="region" aria-labelledby="h-leases"><table class="fms-table">
     <thead><tr><th>Tenant</th><th>Unit</th><th>Size</th><th class="num">Rent a month</th><th>Rent last changed</th><th class="num">Street rate</th><th class="num">Gap</th><th>Propose an increase</th></tr></thead>
     <tbody>{% for r in rows %}<tr>
-      <td><a href="/tenants/{{ r.slug }}">{{ r.name|plain }}</a></td>
+      <td><a href="/tenants/{{ r.slug }}">{{ r.name|plain }}</a>{% if r.late %}<span class="fms-why">Past due {{ money(r.late.past) }}, {{ r.late.days }} days{% if r.late.overlock and r.late.overlock.state == 'recorded' %}, overlocked{% endif %}</span>{% endif %}</td>
       <td>{{ r.unit|plain }}</td><td>{{ r.size|plain }}</td><td class="num">{{ money(r.rent) }}</td><td>{{ r.changed|plain }}</td>
       <td class="num">{% if r.street is not none %}{{ money(r.street) }}{% else %}Not priced{% endif %}</td><td class="num">{{ gap_words(r.gap) }}</td>
       <td class="fms-state fms-steps">{% if r.open %}<p>An increase is in progress.</p>

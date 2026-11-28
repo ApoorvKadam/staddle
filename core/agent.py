@@ -112,6 +112,11 @@ def worst(model: str, prompt_chars: int, max_out: int) -> float:
     return cents_for(model, prompt_chars // 3 + 200, max_out)
 
 
+def why_not(call) -> str:
+    """Why a call gave nothing usable, in words a page can show; the exact outcome stays in the call record and the logs."""
+    return "today's spending limit was reached" if call.outcome == "limit" else "no answer came back"
+
+
 def wrap(text: str) -> str:
     return "<tenant_message>\n" + text.replace("<", "&lt;") + "\n</tenant_message>"
 

@@ -44,9 +44,9 @@
       {% for c in picked.claims %}<li>{% if c.about %}About the {{ c.about }}: the tenant{% else %}The tenant{% endif %} {{ c.what }}, in their words: <mark>{{ c.quote }}</mark></li>
       {% endfor %}
       {% if picked.plan_read %}<li>About paying in parts: the tenant {{ picked.plan_read.what }}{% if picked.plan_read.quote %}, in their words: <mark>{{ picked.plan_read.quote }}</mark>{% else %}.{% endif %}</li>
-      {% elif not picked.claims %}<li>{{ 'Nothing: ' ~ agent ~ ' is off on this copy.' if picked.off else 'No claim about a charge.' }}</li>{% endif %}
+      {% elif not picked.claims %}<li>{{ 'Nothing: ' ~ agent ~ ' is off on this copy.' if picked.off else 'Nothing: the reading did not finish.' if picked.failed else 'No claim about a charge.' }}</li>{% endif %}
     </ul>
-    {# what each call cost stays in the logs and the spend records; staff see only a call that did not finish #}{% for k in picked.calls if not k.ok %}<p class="muted">{{ k.job }} did not finish, so the message went to staff.</p>{% endfor %}
+    {# what each call cost stays in the logs and the spend records; staff see only a call that did not finish #}{% for k in picked.calls if not k.ok and picked.claims %}<p class="muted">{{ k.job }} did not finish, so the message went to staff.</p>{% endfor %}
     {% if picked.outcomes %}
     <h3>What the records show and what was done</h3>
     {% for o in picked.outcomes %}

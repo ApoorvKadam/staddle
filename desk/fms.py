@@ -360,6 +360,7 @@ class Facility:
                         "calls": [{"job": JOB_WORDS.get(c["job"], "Model call"), "tokens_in": c["tokens_in"], "tokens_out": c["tokens_out"],
                                    "cents": c["cents"], "seconds": c["ms"] / 1000, "ok": c["outcome"] == "ok"} for c in p.get("calls", [])],
                         "off": p["handed"] == OFF,
+                        "failed": any(c["outcome"] != "ok" for c in p.get("calls", [])),
                         "shift": shift if any(i["id"] == shift for i in SHIFT) else None})
         return out[::-1]
 
@@ -584,9 +585,12 @@ class Facility:
                          ("Not accepted yet", "wait", version) if live else ("Not accepted", "plain", version))
             if r.provenance:
                 pay = ("See ledger", "plain")
-                agreement = ("From before Staddle: terms on file, no signed copy", "plain", "")
+                agreement = (f"Terms on file since {dated(lease.start, year)}" if lease else "Terms on file", "plain", "")
             a = rent.access.get(r.access or "")
             gate = GATE_WORDS[a.state] if a else ("No gate code on record yet", "plain") if r.state in ("active", "ending") else None
+            if a and a.state == "verified" and lease and lease.ended is None and (ov := self.steps(lease)["overlock"])["state"] == "recorded":
+                # an overlock is recorded on the unit only; nothing turns the code off at the gate, so the page says so
+                gate = (f"Code still opens the gate; overlocked {ov['why'][:1].lower()}{ov['why'][1:]}", "act")
             rows.append({"id": r.id, "unit": r.unit, "where": (where[0], where[1], " ".join(note)), "pay": (*pay, f"Move-in total {money(r.quote['total_cents'])}" if r.quote else f"Monthly rent {money(lease.rent_cents)}"),
                          "agreement": agreement, "gate": (*gate, "") if gate else None,
                          "rental": r, "moveout": m, "transfer": next((t for t in rent.transfers.values() if t.rental == r.id and t.state not in ("completed", "cancelled")), None),
@@ -926,9 +930,10 @@ class Facility:
         plan = PLAN_WORDS[max(plans, key=lambda x: x.history[0][1]).state] if plans else None
         leases = self.leases_of.get(tenant, [])
         # the units still rented; a tenant who moved out with money owed is shown on the unit they left, with why no step applies
-        units = [(x.unit, self.steps(x)["overlock"]) for x in ([x for x in leases if x.ended is None] or leases[-1:])]
-        unit, step = next(((u, s) for u, s in units if s["state"] != "clear"), units[0] if units else (None, None))
-        return {"plan": plan, "overlock": step, "overlock_unit": unit if len(units) > 1 else None}
+        units = [(x.unit, self.steps(x)) for x in ([x for x in leases if x.ended is None] or leases[-1:])]
+        unit, step = next(((u, s) for u, s in units if s["overlock"]["state"] != "clear"), units[0] if units else (None, None))
+        lien = step["lien"] if step and step["lien"]["state"] != "clear" else None
+        return {"plan": plan, "overlock": step and step["overlock"], "lien": lien, "overlock_unit": unit if len(units) > 1 else None}
 
     def ledger(self, tenant: str) -> list[dict]:
         """The tenant's account line by line, newest first, with the balance after each line. Needs everything=True."""

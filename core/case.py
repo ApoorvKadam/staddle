@@ -121,7 +121,7 @@ def handle(store: Store, stream: str, case: str, phone: str | None, text: str, a
                                                         local(now).date(), budget)
         res.calls.append(call)
         if claims is None:
-            res.handed = f"the message could not be read ({call.outcome})"
+            res.handed = f"the message could not be read: {agent.why_not(call)}"
             res.reply = write(books, tenant, res, now)
             _record(store, stream, case, phone, text, res, now)
             return res

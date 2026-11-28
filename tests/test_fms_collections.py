@@ -127,9 +127,9 @@ def test_the_past_due_list_shows_who_is_held_and_why(fms_url, sim):
         olga = next(r for r in rows if "Olga Rivera" in r)
         assert "Moved out" in olga and "The lease ended Sep 30, so there is no unit to overlock; staff handle what is still owed" in olga
         text = seen(page)
-        assert "Rhea Mills" in text and "Breached, waiting for staff Waiting for staff The payment plan was breached" in text
-        assert "In good standing Held The tenant's payment plan is in good standing" in text
-        assert "Due" in text and "days past due; the owner's schedule says 10" in text
+        assert "Rhea Mills" in text and "Breached, waiting for staff Overlock: waiting for staff The payment plan was breached" in text
+        assert "In good standing Overlock: held The tenant's payment plan is in good standing" in text
+        assert "Overlock: due" in text and "days past due; the owner's schedule says 10" in text
 
 
 def test_the_rules_page_shows_the_owners_plan_settings_and_adopts_a_new_version(fms_url, sim):
