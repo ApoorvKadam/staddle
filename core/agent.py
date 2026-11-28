@@ -114,7 +114,7 @@ def worst(model: str, prompt_chars: int, max_out: int) -> float:
 
 def why_not(call) -> str:
     """Why a call gave nothing usable, in words a page can show; the exact outcome stays in the call record and the logs."""
-    return "today's spending limit was reached" if call.outcome == "limit" else "no answer came back"
+    return "today's spending limit was reached" if call.outcome == "limit" else "no usable answer came back"
 
 
 def wrap(text: str) -> str:

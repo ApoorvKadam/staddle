@@ -360,7 +360,7 @@ class Facility:
                         "calls": [{"job": JOB_WORDS.get(c["job"], "Model call"), "tokens_in": c["tokens_in"], "tokens_out": c["tokens_out"],
                                    "cents": c["cents"], "seconds": c["ms"] / 1000, "ok": c["outcome"] == "ok"} for c in p.get("calls", [])],
                         "off": p["handed"] == OFF,
-                        "failed": any(c["outcome"] != "ok" for c in p.get("calls", [])),
+                        "failed": any(c["job"] == "understand" and c["outcome"] != "ok" for c in p.get("calls", [])),     # the reading itself, not a later step
                         "shift": shift if any(i["id"] == shift for i in SHIFT) else None})
         return out[::-1]
 
@@ -590,7 +590,8 @@ class Facility:
             gate = GATE_WORDS[a.state] if a else ("No gate code on record yet", "plain") if r.state in ("active", "ending") else None
             if a and a.state == "verified" and lease and lease.ended is None and (ov := self.steps(lease)["overlock"])["state"] == "recorded":
                 # an overlock is recorded on the unit only; nothing turns the code off at the gate, so the page says so
-                gate = (f"Code still opens the gate; overlocked {ov['why'][:1].lower()}{ov['why'][1:]}", "act")
+                since = ov["why"].split(",")[0]
+                gate = (f"Code still works; overlocked {since[:1].lower()}{since[1:]}", "act")
             rows.append({"id": r.id, "unit": r.unit, "where": (where[0], where[1], " ".join(note)), "pay": (*pay, f"Move-in total {money(r.quote['total_cents'])}" if r.quote else f"Monthly rent {money(lease.rent_cents)}"),
                          "agreement": agreement, "gate": (*gate, "") if gate else None,
                          "rental": r, "moveout": m, "transfer": next((t for t in rent.transfers.values() if t.rental == r.id and t.state not in ("completed", "cancelled")), None),

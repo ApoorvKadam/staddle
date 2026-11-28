@@ -19,7 +19,7 @@ def test_home_and_billing_show_the_same_paid_figure(fms_url, sim):
 def test_an_overlocked_tenant_reads_the_same_on_gate_collections_and_rent_increases(fms_url, sim):
     with sign_in(site(fms_url)) as client:
         gate = seen(client.get('/gate').text)
-        assert re.search(r'Gus Walsh [A-C]\d+ Code still opens the gate; overlocked since \w+ \d+', gate)
+        assert re.search(r'Gus Walsh [A-C]\d+ Code still works; overlocked since \w+ \d+', gate)
         assert not re.search(r'Gus Walsh [A-C]\d+ Code set and read back', gate)
         collections = seen(client.get('/collections').text)
         assert re.search(r'Gus Walsh .{0,80}?Overlock: recorded Since .{0,40}?Lien eligibility: due', collections)

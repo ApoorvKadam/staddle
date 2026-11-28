@@ -140,7 +140,7 @@ def test_a_failed_call_goes_to_staff_in_plain_words(world):
             raise AuthenticationError("invalid key")
     year, store = world
     r = handle(store, "visitor:op12", "op12", phone(year, "wes"), "remove the late fee", OPERATOR, NOW, client=Refusing())
-    assert r.handed == "the message could not be read: no answer came back"
+    assert r.handed == "the message could not be read: no usable answer came back"
     assert r.calls[0].outcome == "error: AuthenticationError"       # the exact cause stays in the call record
 
 
