@@ -130,3 +130,11 @@ def test_start_over_is_refused_while_a_payment_waits_and_home_says_so_once_with_
         c.post("/start-over", follow_redirects=False)
         assert "Start over waits" not in seen(c.get("/home").text)
         assert "Card payments Taken" not in seen(c.get(url).text)                      # the copy is a fresh one
+
+
+def test_todays_decided_list_says_a_card_payment_counts_once_confirmed_and_never_that_the_books_did_not_change(fms_url, sim):
+    with sign_in(app_on(fms_url)) as c:
+        pay(c, record_of(c, "Iris Nolan"), "4242", "10.00")
+        decided = seen(c.get("/today").text).split("Decided by staff")[1].split("Closed by")[0]
+        assert "Took a card payment from Iris Nolan; it counts once the processor confirms it." in decided
+        assert "take_payment" not in decided and "Nothing in the books changed" not in decided

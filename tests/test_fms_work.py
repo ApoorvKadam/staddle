@@ -43,7 +43,7 @@ def test_a_fresh_copy_lists_the_years_work_in_four_views_and_the_money_figures_d
     with sign_in(site(fms_url)) as c:
         page = c.get("/today").text
         text = seen(page)
-        assert "Work for staff" in text and "Facility-wide 27" in text and "My work 18" in text and "Waiting 0" in text and "Done today 0" in text
+        assert "Work for staff" in text and "Facility-wide 28" in text and "My work 19" in text and "Waiting 0" in text and "Done today 0" in text
         assert "Rhea Mills Payment plan breached since Oct 26" in text and listed(page, "Overlock due") == 12
         assert "Each item stays here until the record it is about shows the work done" in text
         assert "What closes it: Staff reinstate or end the plan." in text and "What closes it: The overlock is recorded on the unit." in text
@@ -105,7 +105,7 @@ def test_an_item_assigned_to_a_role_is_under_that_roles_my_work_and_overdue_ones
         assert f"unit {unit}" not in view(c, "mine")                                                # the front desk's, by default
         assert push(c, "assign", code, to="office_manager").status_code == 303
         mine = view(c, "mine")
-        assert f"unit {unit} Gate code not confirmed" in mine and "Assigned to Office manager" in mine and "My work 19" in mine
+        assert f"unit {unit} Gate code not confirmed" in mine and "Assigned to Office manager" in mine and "My work 20" in mine
         assert push(c, "assign", code, to="front_desk").status_code == 303
         assert f"unit {unit}" not in view(c, "mine") and "Assigned to Front desk" in view(c)
         assert push(c, "assign", code, to="person:dana.reyes").status_code == 303
@@ -154,7 +154,7 @@ def test_visiting_today_again_makes_no_second_item(fms_url, sim):
         fd.sweep()
         c.get("/today")
         opened = [e.payload["key"] for e in fd.ready().stream_events(fd.stream(ident)) if e.kind == "work.opened"]
-        assert len(opened) == len(set(opened)) == 28            # the year's items, the protection items, a lien due, three leads and the shop check
+        assert len(opened) == len(set(opened)) == 29            # the year's items, the protection items, a lien due, a lien file step, three leads and the shop check
         assert sum(key.startswith("lead:") for key in opened) == 3
         assert opened.count('shop:check') == 1
         assert NOW.date() == fd.today()
@@ -258,3 +258,31 @@ def test_a_unit_due_for_a_lien_is_on_today_as_on_collections_and_staff_flag_it_t
             assert not any(words in a for a in mine)
             assert any(after in a for a in mine) if after else not any("Lien eligibility due" in a or "Lien file to open" in a for a in mine)
         assert "Lien file" in seen(c.get(who).text.split('id="lien"', 1)[1])
+
+
+def test_an_open_lien_file_shows_its_next_staff_step_on_today_and_the_row_moves_on_with_the_file(fms_url, sim):
+    from tests.test_fms import record_of
+    from tests.test_fms_lien_pages import step
+
+    def rows(c):
+        return [seen(a) for a in c.get("/today").text.split("<article") if 'name="key" value="lien:file:' in a]
+
+    with sign_in(site(fms_url)) as c:
+        first = rows(c)
+        assert len(first) == 1 and "Tom Becker" in first[0] and "Lien address to record" in first[0] and "Open the lien file" in first[0]
+        url = record_of(c, "Tom Becker")
+        page = c.get(url).text
+        section = page.split('id="lien"', 1)[1]
+        lease = re.search(r'name="lease" value="([A-Z0-9]+)"', section).group(1)
+        case = re.search(r'name="case" value="([A-Z0-9]+)"', section).group(1)
+        step(c, url, page, action="record_lien_address", lease=lease, case=case, address="123 Main Street, Orlando, FL", basis="written change of address")
+        now = rows(c)
+        assert len(now) == 1 and "Lien notice copy to prepare" in now[0] and "Lien address to record" not in now[0]
+        step(c, url, c.get(url).text, action="prepare_lien_notice", lease=lease, case=case)
+        now = rows(c)
+        assert len(now) == 1 and "Lien records to add" in now[0] and "delivery of the notice" in now[0]
+        assert "newspaper advertisement" not in now[0]          # the publisher affidavit has its own row
+        done = view(c, "done")
+        assert "A written address is on the lien file." in done and "A notice copy is prepared on the lien file." in done
+        assert "Prepared the notice copy. The notice copy is prepared" in done and "Recorded the written address. " in done
+        assert not re.search(r"\b[a-z]+_[a-z_]+\b", done.split("Decided by staff")[1].split("Closed by")[0])      # no step code

@@ -187,7 +187,9 @@ def test_today_lists_every_due_overlock_and_records_one_from_the_list(fms_url, s
         lease = re.search(r'>Tom Becker</a>.*?name="lease" value="([A-Z0-9]+)"', page, re.S).group(1)
         r = c.post(tom + "/collections", data={"token": token(page), "action": "overlock", "lease": lease, "next": "today"}, follow_redirects=False)
         assert (r.status_code, r.headers["location"]) == (303, "/today#overlocks")
-        after = seen(c.get("/today").text)
-        assert "Tom Becker" not in section(after) and "Nothing changed" not in after
+        after_page = c.get("/today").text
+        after = seen(after_page)
+        # Tom's overlock row is gone; his open lien file keeps its own row
+        assert not [a for a in after_page.split('<article class="fms-line"')[1:] if "Tom Becker" in seen(a) and "Overlock due" in seen(a)] and "Nothing changed" not in after
         assert f"{len(due) - 1} overlock" in seen(c.get("/home").text)
         assert "Recorded Since" in seen(c.get(tom).text)

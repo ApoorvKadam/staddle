@@ -112,7 +112,14 @@ SIDE = (("Facility", (("home", "Home", "house"), ("sitemap", "Site map", "map"),
 # secret it answers 503 (desk/stripe_hook.py)
 PUBLIC = {"/", "/film", "/sign-in", "/sign-in/pass/{key}", "/sign-out", "/static", "/health/live", "/health/ready", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc",
           "/webhooks/stripe"}
-STAFF_WORDS = {"remove_disputed_fee": "Removed the fee", "keep_under_review": "Kept under review"}
+STAFF_WORDS = {"remove_disputed_fee": "Removed the fee", "keep_under_review": "Kept under review",
+               # the collections and lien steps, so Today's list never shows a step's code
+               "overlock": "Recorded an overlock", "lift_overlock": "Recorded the overlock lifted", "review_plan": "Reviewed a payment plan",
+               "grant_exemption": "Granted an exemption", "revoke_exemption": "Revoked an exemption",
+               "flag_lien_eligible": "Flagged lien eligibility", "open_lien_case": "Opened a lien file", "record_lien_address": "Recorded the written address",
+               "prepare_lien_notice": "Prepared the notice copy", "approve_lien_case": "Approved the lien file", "record_lien_stop": "Recorded a legal stop",
+               "resolve_lien_stop": "Resolved a legal stop", "list_lien_auction": "Listed the unit on the auction platform",
+               "cancel_lien_auction": "Asked the auction platform to cancel the listing", "record_lien_evidence": "Recorded lien evidence"}
 # renting's staff commands as the Today list words them; an attempt the gate refused reads "Asked to ..."
 RENT_WORDS = {"price_unit": ("Priced a unit", "Asked to price a unit"), "block_unit": ("Blocked a unit", "Asked to block a unit"),
               "unblock_unit": ("Unblocked a unit", "Asked to unblock a unit"), "reserve": ("Held a unit", "Asked to hold a unit"),
@@ -438,6 +445,12 @@ class Facility:
                     out.append({"who": None, "words": "", "allowed": p["allowed"], "removed": False, "check": plain(p["check"]), "reason": None, "fee": "", "renting": True,
                                 "text": self.protection_sentence(p)})
                     continue
+                if p["action"] == "take_payment":       # a card payment changes the books once the processor confirms it, so it is said as one sentence
+                    who = self.people.get(p.get("tenant") or "")
+                    out.append({"who": None, "words": "", "allowed": p["allowed"], "removed": False, "check": plain(p["check"]), "reason": None, "fee": "", "renting": True,
+                                "text": plain(("Took a card payment" if p["allowed"] else "Asked to take a card payment") + (f" from {who['name']}" if who else "")
+                                              + ("; it counts once the processor confirms it" if p["allowed"] else ""))})
+                    continue
                 if (p.get("command") or "").startswith("lead-form:"):
                     lead = leads.state(self.b).records.get(p.get("about") or "")
                     name = lead.name if lead else "an inquiry"
@@ -623,8 +636,8 @@ class Facility:
             anchor = WORK_ANCHORS[i.source]
             rows.append({"i": i, "anchor": anchor if anchor not in seen else None, "who": self.people.get(i.tenant or ""), "since": dated(i.due, self.today.year), "upcoming": bool(i.due and i.due > self.today),
                          "unit": i.unit if i.source != "collections" else None, "state": f"{text} to {who(i.assignee)}" if i.state == "assigned" else text,
-                         "tone": tone, "why": shop_words(plain(i.why)) if i.source == "shop" else plain(i.why), "link": SHOP_LINKS.get(i.kind) if i.source == "shop" else "/pricing" if i.source == "street_rate" else None,
-                         "link_label": "Open it in Pricing" if i.source == "street_rate" else "Open it in Shop", "owner": who(i.assignee or i.role), "closes": plain(i.closes), "evidence": plain(i.evidence),
+                         "tone": tone, "why": shop_words(plain(i.why)) if i.source == "shop" else plain(i.why), "link": SHOP_LINKS.get(i.kind) if i.source == "shop" else "/pricing" if i.source == "street_rate" else f"/tenants/{self.people[i.tenant]['slug']}?at=lien#lien" if i.kind in work.LIEN_FILE_KINDS else None,
+                         "link_label": "Open it in Pricing" if i.source == "street_rate" else "Open the lien file" if i.kind in work.LIEN_FILE_KINDS else "Open it in Shop", "owner": who(i.assignee or i.role), "closes": plain(i.closes), "evidence": plain(i.evidence),
                          "seen": who(i.acknowledged[0]) if i.acknowledged else None,
                          "notes": [(clock(at), who(by), t) for at, by, t in i.notes],
                          "lead": leads.state(self.b).records.get(i.ref) if i.source == "lead" else None,
