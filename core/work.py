@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
 
 from . import delinquency as col
-from . import leads, liens, protection, reconcile, renting, shop
+from . import auction, leads, liens, protection, reconcile, renting, shop
 from .billing import Ledger
 from .books import PROTECTION, Books, local
 from .evidence import clock, day, money
@@ -331,6 +331,47 @@ def _lien_evidence(b: Books) -> list[Cond]:
     return out
 
 
+# an open lien file's next step while it waits on staff, in the file page's words: the address, the notice copy, the records the
+# packet lists, a manager's approval, the listing. A held, listed, sold or changed file, the newspaper proof and legal stops are left
+# to their own rows, so each file shows one row for what staff do next
+LIEN_FILE_KINDS = ("lien address", "lien notice copy", "lien records", "lien approval", "lien listing")
+
+
+def _lien_files(b: Books, now: datetime) -> list[Cond]:
+    out = []
+    for case in liens.state(b).cases.values():
+        where, _ = liens.case_state(b, case, now)
+        # the gate refuses every file step while the unit is not due on the owner's schedule now, so no row asks for one
+        if where not in ("review", "evidence incomplete", "packet assembled", "approved") or \
+                col.step_state(b, case.lease, "lien", now, ignore_recorded=True)[0] != "eligible":
+            continue
+        if where == "review" and not case.addresses:
+            step = ("lien address", "Lien address to record", f"The lien file on unit {case.unit} is open. Record the written address from the "
+                    "signed agreement or a written change of address; the notice copy comes next.", "A written address is on the lien file.")
+        elif where == "review":
+            step = ("lien notice copy", "Lien notice copy to prepare", "The written address is on file; the notice copy has not been prepared yet.",
+                    "A notice copy is prepared on the lien file.")
+        elif where == "evidence incomplete":
+            gaps = [f.requirement for f in liens.findings(b, case) if f.status != "met" and f.requirement != "the newspaper advertisement"]
+            if not gaps:
+                continue
+            step = ("lien records", "Lien records to add", "The packet still needs: " + ", ".join(gaps) + ".",
+                    "Every record the packet lists is on the lien file.")
+        elif where == "packet assembled":
+            step = ("lien approval", "Lien file to approve", "Every record the packet lists is on the file; a manager approves it as it stands.",
+                    "A manager approves the lien file.")
+        elif where == "approved" and not auction.listed_ever(auction.auction_of(b, case)) and auction.forward_refusal(b, case, now) is None:
+            step = ("lien listing", "Lien file to list", "A manager approved the file as it stands; staff list the unit on the auction platform from the file.",
+                    "The unit is listed on the auction platform.")
+        else:
+            continue
+        kind, what, why, closes = step
+        role = liens.APPROVER.removeprefix("staff:") if kind == "lien approval" else OFFICE      # only a manager approves a file
+        out.append(Cond(f"lien:file:{case.id}:{kind.split()[-1]}", "lien", case.id, kind, what, why, closes, role,
+                        local(case.opened_at).date(), "act", case.unit, case.tenant, case.lease, closed_by=closes))
+    return out
+
+
 def _legal_stops(b: Books) -> list[Cond]:
     out = []
     for stop in liens.state(b).stops.values():
@@ -441,7 +482,7 @@ def conditions(b: Books, rent: renting.Rent, now: datetime) -> dict[str, Cond]:
     """Everything staff have to do right now, by key, read off the books and the renting records."""
     today = local(now).date()
     return {c.key: c for c in _collections(b, today) + _overlocks(b, now, today) + _lien_steps(b, now, today) + _renting(b, rent, now, today) + _walk(b, rent, now) + _maintenance(rent)
-            + _street_rates(b) + _protection(b, today) + _lien_evidence(b) + _legal_stops(b) + _leads(b, rent, now) + _shop(b)}
+            + _street_rates(b) + _protection(b, today) + _lien_evidence(b) + _lien_files(b, now) + _legal_stops(b) + _leads(b, rent, now) + _shop(b)}
 
 
 # the folded record -----------------------------------------------------------------------------------------------------------
