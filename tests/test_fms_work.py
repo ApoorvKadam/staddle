@@ -43,7 +43,7 @@ def test_a_fresh_copy_lists_the_years_work_in_four_views_and_the_money_figures_d
     with sign_in(site(fms_url)) as c:
         page = c.get("/today").text
         text = seen(page)
-        assert "Work for staff" in text and "Facility-wide 26" in text and "My work 17" in text and "Waiting 0" in text and "Done today 0" in text
+        assert "Work for staff" in text and "Facility-wide 27" in text and "My work 18" in text and "Waiting 0" in text and "Done today 0" in text
         assert "Rhea Mills Payment plan breached since Oct 26" in text and listed(page, "Overlock due") == 12
         assert "Each item stays here until the record it is about shows the work done" in text
         assert "What closes it: Staff reinstate or end the plan." in text and "What closes it: The overlock is recorded on the unit." in text
@@ -105,7 +105,7 @@ def test_an_item_assigned_to_a_role_is_under_that_roles_my_work_and_overdue_ones
         assert f"unit {unit}" not in view(c, "mine")                                                # the front desk's, by default
         assert push(c, "assign", code, to="office_manager").status_code == 303
         mine = view(c, "mine")
-        assert f"unit {unit} Gate code not confirmed" in mine and "Assigned to Office manager" in mine and "My work 18" in mine
+        assert f"unit {unit} Gate code not confirmed" in mine and "Assigned to Office manager" in mine and "My work 19" in mine
         assert push(c, "assign", code, to="front_desk").status_code == 303
         assert f"unit {unit}" not in view(c, "mine") and "Assigned to Front desk" in view(c)
         assert push(c, "assign", code, to="person:dana.reyes").status_code == 303
@@ -154,7 +154,7 @@ def test_visiting_today_again_makes_no_second_item(fms_url, sim):
         fd.sweep()
         c.get("/today")
         opened = [e.payload["key"] for e in fd.ready().stream_events(fd.stream(ident)) if e.kind == "work.opened"]
-        assert len(opened) == len(set(opened)) == 27            # the year's items, the protection items, three leads and the shop check
+        assert len(opened) == len(set(opened)) == 28            # the year's items, the protection items, a lien due, three leads and the shop check
         assert sum(key.startswith("lead:") for key in opened) == 3
         assert opened.count('shop:check') == 1
         assert NOW.date() == fd.today()
@@ -222,3 +222,39 @@ def test_today_renders_each_shop_work_kind(fms_url, sim):
         assert 'Shop payment needs review' in text
         assert 'Shop records need review' in text
         assert 'id="shop"' in response.text
+
+
+def test_the_work_list_shows_each_heading_once_with_its_rows_and_the_counts_add_up(fms_url, sim):
+    order = ("overdue", "due", "upcoming")
+    with sign_in(site(fms_url)) as c:
+        for name in ("all", "mine"):
+            page = c.get(f"/today?view={name}").text
+            total = int(re.search(rf'view={name}#work"[^>]*>[^<]*<span class="muted">(\d+)</span>', page).group(1))
+            ol = page.split('id="today-list"', 1)[1].split("</ol>", 1)[0]
+            heads = re.findall(r'<li class="today-group" data-group="(\w+)"><h3>[^<]*</h3><span data-total="(\d+)">', ol)
+            rows = re.findall(r'<li data-group="(\w+)"><a', ol)
+            assert len(rows) == total and rows == sorted(rows, key=order.index)          # each group's rows together, in order
+            assert [g for g, _ in heads] == [g for g in order if g in rows]               # one heading per group
+            assert {g: int(n) for g, n in heads} == {g: rows.count(g) for g in set(rows)}
+            for g, when in re.findall(r'(?s)<li data-group="(\w+)"><a.*?<span class="desk-when">(\w+) ', ol):
+                assert (when == "due") == (g == "upcoming")
+
+
+def test_a_unit_due_for_a_lien_is_on_today_as_on_collections_and_staff_flag_it_then_open_the_file_from_the_list(fms_url, sim):
+    with sign_in(site(fms_url)) as c:
+        rows = [r for r in re.findall(r'(?s)<tr>.*?</tr>', c.get("/collections").text) if "Lien eligibility: due" in seen(r)]
+        due = [re.search(r'<a href="/tenants/[^"]+">([^<]+)</a>', r).group(1) for r in rows]
+        page = c.get("/today").text
+        cards = [a for a in page.split("<article") if 'name="key"' in a and "Lien eligibility due" in seen(a)]
+        assert due and sorted(re.search(r'<a href="/tenants/[^"#]+#collections">([^<]+)</a>', a).group(1) for a in cards) == sorted(due)
+        card = cards[0]
+        who = re.search(r'href="(/tenants/[^"#]+)#collections"', card).group(1)       # no lien file yet: the unit's lien step sits with collections
+        lease = re.search(r'name="next" value="today"><input type="hidden" name="lease" value="([A-Z0-9]+)">', card).group(1)
+        for action, words, after in (("flag_lien_eligible", "Lien eligibility due", "Lien file to open"), ("open_lien_case", "Lien file to open", None)):
+            r = c.post(f"{who}/lien", data={"token": token(page), "action": action, "lease": lease, "next": "today"}, follow_redirects=False)
+            assert (r.status_code, r.headers["location"]) == (303, "/today#lien")
+            page = c.get("/today").text
+            mine = [seen(a) for a in page.split("<article") if 'name="key"' in a and f'name="lease" value="{lease}"' in a]
+            assert not any(words in a for a in mine)
+            assert any(after in a for a in mine) if after else not any("Lien eligibility due" in a or "Lien file to open" in a for a in mine)
+        assert "Lien file" in seen(c.get(who).text.split('id="lien"', 1)[1])
