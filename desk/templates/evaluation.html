@@ -186,7 +186,8 @@
     var left = Math.min(Math.max(8, box.left + box.width / 2 - size.width / 2), window.innerWidth - size.width - 8);
     var top = box.top - size.height - 10;
     if (top < 8) top = box.bottom + 10;
-    tip.style.left = left + "px"; tip.style.top = top + "px";
+    var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;      // desktop pages are drawn at 80 percent: a screen position is divided by that
+    tip.style.left = left / z + "px"; tip.style.top = top / z + "px";
   }
   function show(mark) {
     try { build(JSON.parse(mark.getAttribute("data-tip"))); } catch (e) { return; }

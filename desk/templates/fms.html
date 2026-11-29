@@ -53,13 +53,15 @@
 <script>
 // a table fills its frame with the spare width shared equally by its columns, so every gap between columns is the same.
 // A cell held wider by its min-width takes the first padding into that width, so the share is measured again until the frame is full.
+// a box measures in screen pixels; on desktop screens the page is drawn at 80 percent, so a measure is divided by that before it is set
+function zoom() { return parseFloat(getComputedStyle(document.documentElement).zoom) || 1; }
 (function () {
   function spread() {
     document.querySelectorAll(".fms-table").forEach(function (t) {
       t.style.setProperty("--extra", "0px");
       var n = t.rows.length ? t.rows[0].cells.length : 0, extra = 0;
       for (var i = 0; n && i < 4; i++) {
-        var free = t.parentElement.clientWidth - t.getBoundingClientRect().width;     // fractional, so rounding never adds a scroll bar
+        var free = t.parentElement.clientWidth - t.getBoundingClientRect().width / zoom();     // fractional, so rounding never adds a scroll bar
         if (free < 0.5) break;
         extra += free / n;
         t.style.setProperty("--extra", Math.floor(extra * 10) / 10 + "px");
@@ -67,7 +69,7 @@
       // a cell held by its min-width, or a chip that cannot wrap inside a squeezed cell, can push the last share past the frame:
       // step back until nothing scrolls (Luis Ortiz's policy table hid its last chip by 16 px at full width)
       var frame = t.parentElement;
-      for (var j = 0; j < 20 && extra > 0 && (frame.clientWidth < t.getBoundingClientRect().width || frame.scrollWidth > frame.clientWidth); j++) {
+      for (var j = 0; j < 20 && extra > 0 && (frame.clientWidth < t.getBoundingClientRect().width / zoom() || frame.scrollWidth > frame.clientWidth); j++) {
         extra = Math.max(0, extra - Math.max(0.2, (frame.scrollWidth - frame.clientWidth) / n));
         t.style.setProperty("--extra", Math.floor(extra * 10) / 10 + "px");
       }
@@ -100,10 +102,10 @@
   });
   function place() {
     placed.forEach(function (x) {
-      var r = x[1].getBoundingClientRect(), b = x[2].getBoundingClientRect(), s = x[0].style;
-      var left = r.left - b.left + x[2].scrollLeft, top = r.top - b.top + x[2].scrollTop;
-      if (x[3] === "side") { s.left = (left - 9) + "px"; s.top = (top + 6) + "px"; s.height = (r.height - 12) + "px"; }
-      else { s.left = (left + 10) + "px"; s.width = Math.max(0, r.width - 20) + "px"; s.top = (top + r.height + 3) + "px"; }
+      var r = x[1].getBoundingClientRect(), b = x[2].getBoundingClientRect(), s = x[0].style, z = zoom();
+      var left = (r.left - b.left) / z + x[2].scrollLeft, top = (r.top - b.top) / z + x[2].scrollTop, w = r.width / z, h = r.height / z;
+      if (x[3] === "side") { s.left = (left - 9) + "px"; s.top = (top + 6) + "px"; s.height = (h - 12) + "px"; }
+      else { s.left = (left + 10) + "px"; s.width = Math.max(0, w - 20) + "px"; s.top = (top + h + 3) + "px"; }
     });
   }
   place();
