@@ -90,12 +90,12 @@
       if (!on) return;
       var key = n[1] === "sub" ? "sub" + path + "-" + (subs++) : n[1];
       var bar = document.createElement("i");
-      bar.className = "fms-bar fms-bar-" + n[1];
+      bar.className = "fms-tabline fms-tabline-" + n[1];
       bar.setAttribute("aria-hidden", "true");
-      bar.style.viewTransitionName = "fms-bar-" + key;
+      bar.style.viewTransitionName = "fms-tabline-" + key;
       nav.append(bar);
       if (getComputedStyle(nav).position === "static") nav.style.position = "relative";
-      placed.push([bar, on, nav, n[1], "fms-bar-" + key]);
+      placed.push([bar, on, nav, n[1], "fms-tabline-" + key]);
     });
   });
   function place() {
@@ -114,10 +114,10 @@
     placed.forEach(function (x) { var r = x[0].getBoundingClientRect(), b = x[2].getBoundingClientRect(); m[x[4]] = [r.left, r.top, b.left, b.top]; });
     return m;
   }
-  addEventListener("pageswap", function (e) { if (e.viewTransition) sessionStorage.setItem("fms-bars", JSON.stringify(where())); });
+  addEventListener("pageswap", function (e) { if (e.viewTransition) sessionStorage.setItem("fms-tablines", JSON.stringify(where())); });
   addEventListener("pagereveal", function (e) {
     if (!e.viewTransition) return;
-    var before = JSON.parse(sessionStorage.getItem("fms-bars") || "{}"), now = where();
+    var before = JSON.parse(sessionStorage.getItem("fms-tablines") || "{}"), now = where();
     placed.forEach(function (x) {
       var name = x[4], o = before[name], p = now[name], side = x[3] === "side";
       var d = o ? (side ? p[1] - o[1] : p[0] - o[0]) : 0;
@@ -132,6 +132,6 @@
   });
 })();
 </script>
-<i id="fms-ready" hidden></i>
+<span id="fms-ready" hidden></span>
 {% endblock %}
 {% block footer %}{% endblock %}
