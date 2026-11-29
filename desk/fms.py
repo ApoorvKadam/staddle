@@ -371,6 +371,12 @@ class Facility:
                         "shift": shift if any(i["id"] == shift for i in SHIFT) else None})
         return out[::-1]
 
+    def message_counts(self, cases: list[dict]) -> dict[str, int]:
+        """The copy's messages counted under the labels Messages shows them with: closed, answered with a dispute open, handed to staff;
+        and this morning's not read yet. Home and Today read these, so the three pages never count one message two ways."""
+        return {"closed": sum(1 for c in cases if not c["handed"] and not c["waits"]), "dispute": sum(1 for c in cases if c["waits"] and not c["handed"]),
+                "handed": sum(1 for c in cases if c["handed"]), "unread": len(self.waiting(cases))}
+
     def waiting(self, cases: list[dict]) -> list[dict]:
         """This morning's messages that this copy has not worked yet."""
         done = {c["shift"] for c in cases if c["shift"]}
@@ -635,6 +641,7 @@ class Facility:
             text, tone = WORK_STATES[i.state]
             anchor = WORK_ANCHORS[i.source]
             rows.append({"i": i, "anchor": anchor if anchor not in seen else None, "who": self.people.get(i.tenant or ""), "since": dated(i.due, self.today.year), "upcoming": bool(i.due and i.due > self.today),
+                         "late": (self.today - i.due).days if i.due and i.due < self.today else 0, "ahead": (i.due - self.today).days if i.due and i.due > self.today else 0,
                          "unit": i.unit if i.source != "collections" else None, "state": f"{text} to {who(i.assignee)}" if i.state == "assigned" else text,
                          "tone": tone, "why": shop_words(plain(i.why)) if i.source == "shop" else plain(i.why), "link": SHOP_LINKS.get(i.kind) if i.source == "shop" else "/pricing" if i.source == "street_rate" else f"/tenants/{self.people[i.tenant]['slug']}?at=lien#lien" if i.kind in work.LIEN_FILE_KINDS else None,
                          "link_label": "Open it in Pricing" if i.source == "street_rate" else "Open the lien file" if i.kind in work.LIEN_FILE_KINDS else "Open it in Shop", "owner": who(i.assignee or i.role), "closes": plain(i.closes), "evidence": plain(i.evidence),
@@ -1429,7 +1436,6 @@ def mount(app, fd: FrontDesk, settings, guard, from_elsewhere, session_factory, 
         fd.sync_work(ident)          # Home shows the same open items Today does, so they are brought up to date first
         f = Facility(fd, ident)
         cases = f.cases()
-        morning = [c for c in cases if c["shift"]]
         live = work.open_items(f.queue)
         count = lambda test: sum(1 for i in live if test(i))
         needs, counts = f.worked("all")
@@ -1439,12 +1445,12 @@ def mount(app, fd: FrontDesk, settings, guard, from_elsewhere, session_factory, 
         avail = {"ready": sum(1 for u in vacant if not u["not_ready"]), "not_ready": sum(1 for u in vacant if u["not_ready"]),
                  "blocked": sum(1 for u in free if u["state"] == "blocked"),
                  "reserved": sum(1 for u in free if u["state"] not in ("vacant", "blocked"))}
-        return show(request, "fms_home.html", "home", f, rows=f.occupancy(), needs=needs[:6], counts=counts, avail=avail, first_name=re.split(r"[ ._]", DEMO_NAME)[0].capitalize(), greeting="Good morning" if local(f.now).hour < 12 else "Good afternoon" if local(f.now).hour < 17 else "Good evening", month=f.month(month_key(f.today)), past=f.past_due(),
+        return show(request, "fms_home.html", "home", f, rows=f.occupancy(), needs=needs, counts=counts, msgs=f.message_counts(cases), avail=avail, first_name=re.split(r"[ ._]", DEMO_NAME)[0].capitalize(), greeting="Good morning" if local(f.now).hour < 12 else "Good afternoon" if local(f.now).hour < 17 else "Good evening", month=f.month(month_key(f.today)), past=f.past_due(),
                     waiting=len(f.waiting(cases)), handed=sum(1 for c in cases if c["handed"]), disputes=len(f.disputes()),
                     tasks=count(lambda i: i.source == "collections"), overlocks=count(lambda i: i.kind == "overlock"),
                     unfinished=count(lambda i: i.source in ("reservation", "rental", "refund") and not i.waits),     # a person is needed, not a checkout under way
                     codes=count(lambda i: i.source == "access"), turnover=count(lambda i: i.source == "turnover"),
-                    morning=len(SHIFT), closed=sum(1 for c in morning if not c["handed"]),
+                    morning=len(SHIFT),
                     note=plain(fd.take_reset_note(ident)))
 
     @app.get("/today", include_in_schema=False)

@@ -1557,7 +1557,7 @@ body.fms .fms-kpi-go { display: inline-flex; align-items: center; gap: 6px; font
 body.fms .fms-kpi-go .icon, body.fms .desk-more .icon, body.fms .desk-agent .button .icon { width: 15px; height: 15px; transition: transform 180ms var(--ease); }
 body.fms .fms-kpi-go:hover .icon, body.fms .desk-more:hover .icon, body.fms .desk-agent .button:hover .icon { transform: translateX(3px); }
 body.fms .fms-home { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); align-items: stretch; }
-body.fms .desk-needs { grid-column: span 2; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+body.fms .desk-needs { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 body.fms .desk-tray-head { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; padding: 16px 20px 14px; }
 body.fms .desk-tray-head h2 { margin: 0 var(--s2) 0 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.025em; }
 body.fms .desk-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--band); color: var(--ink-2); font-size: 0.8125rem; font-weight: 500; }
@@ -1614,6 +1614,36 @@ body.fms .desk-units .fms-row { grid-template-columns: 5.5rem minmax(0, 1fr) 4.5
 body.fms .desk-units .fms-track { height: 6px; background: var(--band); }
 body.fms .desk-units .fms-track i { background: var(--accent); animation: none; }
 body.fms .desk-books { margin-top: var(--s4); font-size: 0.875rem; }
+/* Home: the facility's figures, Tilden and the units on the left; "Needs you" as its own column on the right, how long each item has
+   waited beside it (his pick: the alert rail of Meta's Astryx monitoring page; it folds under the figures on a narrow screen) */
+body.fms .desk-board { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, calc(24 * var(--vw)), 420px); gap: var(--s4); align-items: stretch; }
+body.fms .desk-main { display: flex; flex-direction: column; min-width: 0; }
+body.fms .desk-main .fms-home { flex: 1; }
+body.fms .desk-main .fms-kpis { margin-top: 0; }      /* the figure cards start on the same line as Needs you */
+body.fms .desk-main .fms-kpi-foot { margin-top: auto; padding-top: 10px; }      /* the meters and the Collections link share a bottom line when a line wraps */
+body.fms .desk-main .fms-kpis dd b { font-size: clamp(1.75rem, calc(2.1 * var(--vw)), 2.5rem); }
+body.fms .desk-main .desk-agent dl > div { display: flex; flex-direction: column; justify-content: space-between; }      /* figures on one line even if a label wraps */
+body.fms .desk-main .desk-units .fms-row { flex: 1; align-items: center; margin-bottom: 0; }      /* the building rows share the panel's height */
+body.fms .desk-main .desk-avail { grid-template-columns: repeat(2, minmax(0, 1fr)); }      /* "Ready to rent" fits its tile in the narrower panel */
+body.fms .desk-bykind { display: flex; flex-direction: column; padding: 0; }
+body.fms .desk-bykind .desk-tray-head { padding: 16px 20px 6px; }
+body.fms .desk-bykind .desk-kinds { flex: 1; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; align-items: center; gap: 2px 20px; padding: 0 20px 16px; border-top: 0; background: none; }      /* the lines share the panel's height */
+body.fms .desk-needs-sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0 20px 14px; }
+body.fms .desk-needs .desk-queue li a { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s3); min-height: 0; padding: 12px 20px; }      /* the task, and under it who it is about; how long it has waited on the right */
+body.fms .desk-needs .desk-queue li a > .desk-what { grid-column: auto; }
+body.fms .desk-needs .desk-queue li a > .desk-what span { color: var(--ink-2); }
+body.fms .desk-needs .desk-queue li a > .desk-late { align-self: center; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+body.fms .desk-late.act { color: #A31F33; }
+body.fms .desk-late.wait { color: #8A590B; }
+body.fms .desk-late.plain { color: var(--ink-3); }
+body.fms .desk-needs-more { margin: 0; padding: 12px 20px; border-top: 1px solid var(--rule); font-size: 0.875rem; font-weight: 600; }
+body.fms .desk-needs-more a { display: inline-flex; align-items: center; gap: 6px; }
+body.fms .desk-needs-more .icon { width: 15px; height: 15px; }
+@media (max-width: 1408px) {      /* 1760 px of layout under the 80 percent drawing */
+  body.fms .desk-main .fms-home { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.fms .desk-bykind { grid-column: 1 / -1; }
+  body.fms .desk-bykind .desk-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* tables inside the FMS: every column is centred under its centred header (his words 2026-11-16, "center alignment for the columns",
    and 2026-11-25 on the Units status column); the spare width is shared equally on both sides of every column, so the gaps between
@@ -1711,8 +1741,14 @@ body.fms .fms-tabline-side { width: 4px; border: 1.5px solid var(--on-dark); bor
 @keyframes bar-stretch-x { 35% { transform: scaleX(1.12); } }
 @keyframes bar-stretch-y { 35% { transform: scaleY(1.12); } }
 @media (max-width: 1100px) {
-  body.fms .fms-home { grid-template-columns: minmax(0, 1fr); }
-  body.fms .desk-needs { grid-column: auto; }
+  body.fms .fms-home, body.fms .desk-main .fms-home { grid-template-columns: minmax(0, 1fr); }
+  body.fms .desk-needs, body.fms .desk-bykind { grid-column: auto; }
+  body.fms .desk-bykind .desk-kinds { grid-template-columns: minmax(0, 1fr); }
+  body.fms .desk-board { display: flex; flex-direction: column; }      /* the figures, then Needs you, then the panels */
+  body.fms .desk-main { display: contents; }
+  body.fms .desk-main > .fms-kpis { order: 1; margin-bottom: 0; }
+  body.fms .desk-needs { order: 2; }
+  body.fms .desk-main > .fms-home { order: 3; }
   body.fms .today-work { grid-template-columns: minmax(0, 1fr); }
   body.fms .today-list { max-height: calc(44 * var(--vh)); }
   body.fms .today-detail { position: static; grid-column: auto; grid-row: auto; }

@@ -387,3 +387,13 @@ def test_the_old_addresses_of_the_two_lists_land_on_calls_and_reminders(fms_url,
         assert page.count('aria-current="page"') == 1 and ">Calls and reminders</a>" in page and 'id="calls"' in page and 'id="reminders"' in page
         assert page.index('id="calls"') < page.index('id="reminders"')            # the callers waiting come first
         assert ">Reminder check</a>" not in page and ">Missed calls</a>" not in page   # one tab, not two
+
+
+def test_the_stylesheet_uses_viewport_units_only_through_the_zoom_variables():
+    """Desktop pages draw at 80 percent, which would shrink a bare vw or vh too; every viewport unit goes through --vw and --vh."""
+    from pathlib import Path
+
+    css = (Path(__file__).parent.parent / "desk" / "static" / "staddle.css").read_text()
+    bare = [line.strip() for line in css.splitlines()
+            if re.search(r"(?<![\w.-])\d*\.?\d+v[wh]\b", line) and "--vw:" not in line and "--vh:" not in line]
+    assert not bare, bare[:3]

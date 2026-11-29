@@ -286,3 +286,25 @@ def test_an_open_lien_file_shows_its_next_staff_step_on_today_and_the_row_moves_
         assert "A written address is on the lien file." in done and "A notice copy is prepared on the lien file." in done
         assert "Prepared the notice copy. The notice copy is prepared" in done and "Recorded the written address. " in done
         assert not re.search(r"\b[a-z]+_[a-z_]+\b", done.split("Decided by staff")[1].split("Closed by")[0])      # no step code
+
+
+def test_home_lists_todays_first_six_items_in_todays_order_with_how_long_each_has_waited(fms_url, sim):
+    with sign_in(site(fms_url)) as c:
+        ol = c.get("/today").text.split('id="today-list"', 1)[1].split("</ol>", 1)[0]
+        order = re.findall(r'<a href="#item-([^"]+)">', ol)
+        rail = c.get("/home").text.split('class="panel desk-needs"', 1)[1].split("</aside>", 1)[0]
+        assert re.findall(r'href="/today#item-([^"]+)"', rail) == order[:6]        # one order: Today's, never a second one
+        assert f"{len(order) - 6} more on Today" in seen(rail)
+        lates = re.findall(r'class="desk-late (act|wait|plain)">([^<]+)<', rail)
+        assert len(lates) == 6 and all((tone == "act") == words.endswith(" overdue") for tone, words in lates)
+
+
+def test_message_counts_use_the_labels_messages_shows():
+    from desk.fms import Facility
+
+    class Copy:
+        def waiting(self, cases):
+            return ["one", "two"]
+    cases = [{"handed": False, "waits": False}, {"handed": False, "waits": True}, {"handed": True, "waits": False}, {"handed": False, "waits": False}]
+    # closed, answered with a dispute open, handed to staff: each message counted once, as Messages labels it
+    assert Facility.message_counts(Copy(), cases) == {"closed": 2, "dispute": 1, "handed": 1, "unread": 2}
