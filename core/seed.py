@@ -699,9 +699,17 @@ class Year:
         self._play(steps)
 
     def lien_file(self) -> None:
-        """Open a file for a unit due on the owner's schedule, without inventing notice evidence."""
+        """Tom's unit is overlocked first, the day after the owner's overlock schedule fell due, as a facility does; today staff flag
+        it lien-eligible and open a file for it, without inventing notice evidence."""
         lease = self.lease("tom")
         tenant = self.t("tom")
+        b = self.led.books
+        late, days = col.days_past_due(b, lease, self.now), (col.state(b).schedule or {}).get("overlock_days")
+        if late is not None and days is not None and late > days:
+            when = at_local(self.today - timedelta(days=late - days - 1), 10)
+            cmd = Command(f"seed:overlock:{lease}", "overlock", tenant, "staff:office_manager", lease=lease)
+            if evaluate(b, cmd, when).allowed:
+                col.act(self.led, cmd, when)
         for action in ("flag_lien_eligible", "open_lien_case"):
             cmd = Command(f"seed:{action}:{lease}", action, tenant, "staff:office_manager", lease=lease)
             if not evaluate(self.led.books, cmd, self.now).allowed:
