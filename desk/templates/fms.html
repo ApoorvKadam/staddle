@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{% block page %}{% endblock %} | {{ f.name }} | {{ brand }}{% endblock %}
 {% block bodyclass %}fms{% endblock %}
+{# the first paint waits until the tab highlights are in place, so a long page still lets the highlight travel #}
+{% block head %}<link rel="expect" href="#fms-ready" blocking="render">{% endblock %}
 {% block header %}
 {% set global_nav = nav in ('today', 'messages', 'tilden', 'rules') %}
 <header class="fms-head">
@@ -76,5 +78,60 @@
   new ResizeObserver(spread).observe(document.querySelector(".fms-page"));
 })();
 </script>
+<script>
+// The open tab keeps its own filled look, which changes at once; a thin line under it (and the bracket beside the open menu item)
+// is its own piece that slides from the tab you left to the tab you opened, so no word is ever covered on the way. Staff pages
+// carry no arrival motion: the page itself appears at once. A filter never borrows another page's line: its name carries the path.
+(function () {
+  var path = location.pathname.replace(/[^a-z0-9]/gi, "-"), placed = [], subs = 0;
+  [[".fms-head .fms-tabs", "top"], [".fms-side nav", "side"], [".fms-page .fms-tabs", "sub"], [".fms-sub", "sub"]].forEach(function (n) {
+    document.querySelectorAll(n[0]).forEach(function (nav) {
+      var on = nav.querySelector("a[aria-current]");
+      if (!on) return;
+      var key = n[1] === "sub" ? "sub" + path + "-" + (subs++) : n[1];
+      var bar = document.createElement("i");
+      bar.className = "fms-bar fms-bar-" + n[1];
+      bar.setAttribute("aria-hidden", "true");
+      bar.style.viewTransitionName = "fms-bar-" + key;
+      nav.append(bar);
+      if (getComputedStyle(nav).position === "static") nav.style.position = "relative";
+      placed.push([bar, on, nav, n[1], "fms-bar-" + key]);
+    });
+  });
+  function place() {
+    placed.forEach(function (x) {
+      var r = x[1].getBoundingClientRect(), b = x[2].getBoundingClientRect(), s = x[0].style;
+      var left = r.left - b.left + x[2].scrollLeft, top = r.top - b.top + x[2].scrollTop;
+      if (x[3] === "side") { s.left = (left - 9) + "px"; s.top = (top + 6) + "px"; s.height = (r.height - 12) + "px"; }
+      else { s.left = (left + 10) + "px"; s.width = Math.max(0, r.width - 20) + "px"; s.top = (top + r.height + 3) + "px"; }
+    });
+  }
+  place();
+  document.fonts.ready.then(place);
+  addEventListener("resize", place);
+  function where() {
+    var m = {};
+    placed.forEach(function (x) { var r = x[0].getBoundingClientRect(), b = x[2].getBoundingClientRect(); m[x[4]] = [r.left, r.top, b.left, b.top]; });
+    return m;
+  }
+  addEventListener("pageswap", function (e) { if (e.viewTransition) sessionStorage.setItem("fms-bars", JSON.stringify(where())); });
+  addEventListener("pagereveal", function (e) {
+    if (!e.viewTransition) return;
+    var before = JSON.parse(sessionStorage.getItem("fms-bars") || "{}"), now = where();
+    placed.forEach(function (x) {
+      var name = x[4], o = before[name], p = now[name], side = x[3] === "side";
+      var d = o ? (side ? p[1] - o[1] : p[0] - o[0]) : 0;
+      // a menu that sits elsewhere on the screen now, or a jump across the left menu's groups, does not travel: the line just appears
+      if (!o || Math.abs(o[2] - p[2]) > 2 || Math.abs(o[3] - p[3]) > 2 || (side && Math.abs(d) > 160)) {
+        x[0].style.viewTransitionName = "none";
+        e.viewTransition.finished.finally(function () { x[0].style.viewTransitionName = name; });     // the next page change may travel again
+        return;
+      }
+      if (Math.abs(d) > 1) e.viewTransition.types.add(x[3] + "-" + (side ? (d > 0 ? "down" : "up") : (d > 0 ? "right" : "left")));
+    });
+  });
+})();
+</script>
+<i id="fms-ready" hidden></i>
 {% endblock %}
 {% block footer %}{% endblock %}

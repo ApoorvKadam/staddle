@@ -9,6 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='favicon.svg') }}?v={{ css_version }}">
 <link rel="stylesheet" href="{{ url_for('static', path='staddle.css') }}?v={{ css_version }}">
 <script>document.documentElement.classList.add("js")</script>
+{% block head %}{% endblock %}
 </head>
 <body class="{% block bodyclass %}{% endblock %}">
 {% block header %}

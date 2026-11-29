@@ -1665,15 +1665,28 @@ body.fms .today-detail > .fms-line { scroll-margin-top: 76px; }      /* a card t
 body.fms .today-detail > .fms-line > p:first-of-type { font-size: 1.0625rem; margin-bottom: 8px; }
 body.fms .today-detail > .fms-line > p { margin-bottom: 6px; }
 
+/* the line under the open tab and the bracket beside the open menu item (fms.html places them); the tab's own fill stays as it is */
+.fms-bar { position: absolute; pointer-events: none; }
+body.fms .fms-bar-top, body.fms .fms-bar-sub { height: 2px; border-radius: 2px; background: var(--accent); }
+body.fms .fms-bar-side { width: 4px; border: 1.5px solid var(--on-dark); border-right: 0; border-radius: 4px 0 0 4px; }
 @media (prefers-reduced-motion: no-preference) {
-  /* between pages the rail and the strip stand still and the page itself changes quickly; nothing counts up or slides in on arrival */
-  body.fms > main { view-transition-name: none; }
-  body.fms .fms-head { view-transition-name: fms-head; }
-  body.fms .fms-side { view-transition-name: fms-side; }
-  body.fms .fms-page { view-transition-name: page; }
-  :root:has(body.fms)::view-transition-old(page) { animation: vt-out 90ms ease-in both; }
-  :root:has(body.fms)::view-transition-new(page) { animation: vt-in 180ms cubic-bezier(.2, .8, .2, 1) both; }
+  /* between staff pages only the line and the bracket travel; the page appears at once, nothing slides or fades in on arrival */
+  body.fms > main, body.fms .fms-head, body.fms .fms-side, body.fms .fms-page { view-transition-name: none; }
+  :root:has(body.fms)::view-transition-old(root), :root:has(body.fms)::view-transition-new(root) { animation: none; }
+  body.fms .fms-bar { view-transition-class: fms-bar; }
+  body.fms .fms-bar-sub { view-transition-class: fms-bar fms-sub-bar; }
+  :root:has(body.fms)::view-transition-group(*.fms-bar) { animation-duration: 260ms; animation-timing-function: var(--ease); }
+  :root:has(body.fms)::view-transition-group(fms-bar-side) { animation-duration: 200ms; }
+  :root:has(body.fms)::view-transition-old(*.fms-bar) { animation: none; opacity: 0; }
+  :root:has(body.fms)::view-transition-new(*.fms-bar) { animation: none; }
+  /* the edge in front leads: the line stretches toward the new tab, then the back edge catches up */
+  :root:active-view-transition-type(top-right)::view-transition-image-pair(fms-bar-top), :root:active-view-transition-type(sub-right)::view-transition-image-pair(*.fms-sub-bar) { animation: bar-stretch-x 260ms var(--ease) both; transform-origin: left center; }
+  :root:active-view-transition-type(top-left)::view-transition-image-pair(fms-bar-top), :root:active-view-transition-type(sub-left)::view-transition-image-pair(*.fms-sub-bar) { animation: bar-stretch-x 260ms var(--ease) both; transform-origin: right center; }
+  :root:active-view-transition-type(side-down)::view-transition-image-pair(fms-bar-side) { animation: bar-stretch-y 200ms var(--ease) both; transform-origin: center top; }
+  :root:active-view-transition-type(side-up)::view-transition-image-pair(fms-bar-side) { animation: bar-stretch-y 200ms var(--ease) both; transform-origin: center bottom; }
 }
+@keyframes bar-stretch-x { 35% { transform: scaleX(1.12); } }
+@keyframes bar-stretch-y { 35% { transform: scaleY(1.12); } }
 @media (max-width: 72rem) {
   body.fms .fms-home { grid-template-columns: minmax(0, 1fr); }
   body.fms .desk-needs { grid-column: auto; }
