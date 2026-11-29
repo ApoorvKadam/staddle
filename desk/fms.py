@@ -628,7 +628,7 @@ class Facility:
                          "seen": who(i.acknowledged[0]) if i.acknowledged else None,
                          "notes": [(clock(at), who(by), t) for at, by, t in i.notes],
                          "lead": leads.state(self.b).records.get(i.ref) if i.source == "lead" else None,
-                         "section": "lien" if i.source in ("lien", "lien stop") else {"lead": "leads", "collections": "collections", "overlock": "collections", "protection": "protection", "shop": "shop"}.get(i.source, "renting"),
+                         "section": "collections" if i.kind in ("lien eligibility", "open lien file") else "lien" if i.source in ("lien", "lien stop") else {"lead": "leads", "collections": "collections", "overlock": "collections", "protection": "protection", "shop": "shop"}.get(i.source, "renting"),
                          "lift": i.kind == "lift overlock"})
             seen.add(anchor)
         return rows, {k: len(v) for k, v in views.items()}
@@ -2061,6 +2061,8 @@ def mount(app, fd: FrontDesk, settings, guard, from_elsewhere, session_factory, 
         reason = " ".join(data.get("reason", "").split())[:300]
         cmd = Command(f"form:{token}:{action}:{lease}", action, p["id"], STAFF, lease=lease, form=typed, reason=reason or None)
         await run_in_threadpool(fd.staff_step, ident, cmd)
+        if data.get("next") == "today" and action in ("flag_lien_eligible", "open_lien_case"):
+            return RedirectResponse("/today#lien", status_code=303)       # pressed on Today's list: back to the list
         return RedirectResponse(f"/tenants/{key}?at=lien#lien", status_code=303)
 
     @app.post("/units/{unit}/renting", include_in_schema=False)

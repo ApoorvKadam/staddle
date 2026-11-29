@@ -38,15 +38,25 @@
   {% if step_note %}<p class="fms-status" role="status">Nothing changed. {{ step_note }}</p>{% endif %}
   <p class="muted">Each item stays here until the record it is about shows the work done. Acknowledging says it was seen; it does not close the item.</p>
   <div class="today-work">
-  {% if items %}<ol class="desk-queue today-list" aria-label="Open items">
-    {% for x in items %}{% set i = x.i %}
-    <li><a href="#item-{{ i.key }}">
+  {% if items %}
+  {% set late = items|selectattr('i.overdue')|list|length %}{% set later = items|rejectattr('i.overdue')|selectattr('upcoming')|list|length %}
+  {% set sizes = {'overdue': late, 'due': items|length - late - later, 'upcoming': later} %}
+  {% set names = {'overdue': 'Overdue', 'due': 'Due today', 'upcoming': 'Coming up'} %}
+  <div class="today-find">
+    <input type="search" id="today-find" maxlength="60" autocomplete="off" placeholder="Find a name, a unit or a kind of work" aria-label="Find in this list" aria-controls="today-list">
+    <span class="muted" id="today-found" aria-live="polite"></span>
+  </div>
+  <ol class="desk-queue today-list" id="today-list" aria-label="Open items">
+    {% set ns = namespace(group='') %}
+    {% for x in items %}{% set i = x.i %}{% set g = 'overdue' if i.overdue else 'upcoming' if x.upcoming else 'due' %}
+    {% if g != ns.group %}{% set ns.group = g %}<li class="today-group" data-group="{{ g }}"><h3>{{ names[g] }}</h3><span data-total="{{ sizes[g] }}">{{ sizes[g] }}</span></li>{% endif %}
+    <li data-group="{{ g }}"><a href="#item-{{ i.key }}">
       <span class="desk-what"><b>{{ i.what }}</b><span>{{ x.why }}</span></span>
       <span class="desk-who">{% if x.lead %}<b>{{ x.lead.name|plain }}</b><span>inquiry</span>{% elif x.who %}<b>{{ x.who.name }}</b>{% if x.unit %}<span>unit {{ x.unit }}</span>{% endif %}{% elif x.unit %}<b>Unit {{ x.unit }}</b>{% endif %}</span>
-      <span class="desk-flag">{% if i.overdue %}Overdue{% endif %}</span>
       <span class="desk-when">{{ 'due' if x.upcoming else 'since' }} {{ x.since }}</span>
     </a></li>
     {% endfor %}
+    <li class="today-none" hidden>Nothing in this list matches.</li>
   </ol>{% endif %}
   <div class="today-detail">
   {% for x in items %}{% set i = x.i %}
@@ -59,6 +69,7 @@
     {% for at, by, note in x.notes %}<p class="muted">{{ at }}, {{ by }}: {{ note }}</p>{% endfor %}
     <div class="fms-decide">
       {% if i.kind == 'overlock' %}<form method="post" action="/tenants/{{ x.who.slug }}/collections"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="lease" value="{{ i.lease }}"><input type="hidden" name="next" value="today"><button class="button primary" name="action" value="overlock" type="submit">Record an overlock</button></form>{% endif %}
+      {% if i.kind in ('lien eligibility', 'open lien file') %}<form method="post" action="/tenants/{{ x.who.slug }}/lien"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="next" value="today"><input type="hidden" name="lease" value="{{ i.lease }}">{% if i.kind == 'lien eligibility' %}<button class="button primary" name="action" value="flag_lien_eligible" type="submit">Flag lien eligibility</button>{% else %}<button class="button primary" name="action" value="open_lien_case" type="submit">Open a lien file</button>{% endif %}</form>{% endif %}
       {% if x.lift %}<form method="post" action="/tenants/{{ x.who.slug }}/collections"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="lease" value="{{ i.lease }}"><input type="hidden" name="next" value="today"><button class="button primary" name="action" value="lift_overlock" type="submit">Record the overlock lifted</button></form>{% endif %}
       {% if not i.acknowledged %}<form method="post" action="/work/step"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="key" value="{{ i.key }}"><input type="hidden" name="view" value="{{ view }}"><button class="button" name="action" value="acknowledge" type="submit">Acknowledge</button></form>{% endif %}
       {% if not i.started %}<form method="post" action="/work/step"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="key" value="{{ i.key }}"><input type="hidden" name="view" value="{{ view }}"><button class="button" name="action" value="start" type="submit">Start</button></form>{% endif %}
@@ -94,9 +105,39 @@
       var open = inner ? "#" + inner.id : (rows[0] && rows[0].getAttribute("href"));
       rows.forEach(function (a) { if (decodeURIComponent(a.getAttribute("href")) === open) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });      // "true", not empty: an empty aria-current means not current
       var cur = document.querySelector(".today-list a[aria-current]");
-      if (cur) { var list = cur.closest(".today-list"), r = cur.getBoundingClientRect(), b = list.getBoundingClientRect(); if (r.top < b.top || r.bottom > b.bottom) list.scrollTop += r.top - b.top - 8; }
+      // the group's heading sticks at the top of the list, so the row is brought in below it
+      if (cur) { var list = cur.closest(".today-list"), head = list.querySelector(".today-group:not([hidden])"), off = head ? head.offsetHeight : 0, r = cur.getBoundingClientRect(), b = list.getBoundingClientRect(); if (r.top < b.top + off || r.bottom > b.bottom) list.scrollTop += r.top - b.top - off - 8; }
     }
     mark(); addEventListener("hashchange", mark);
+    // find in the list: rows that do not match are hidden, a group with none left loses its heading, and the open item is always a shown row
+    var find = document.getElementById("today-find"), found = document.getElementById("today-found");
+    if (!find) return;
+    var items = Array.prototype.slice.call(document.querySelectorAll(".today-list li[data-group]:not(.today-group)"));
+    function filter() {
+      var q = find.value.trim().toLowerCase(), shown = 0;
+      items.forEach(function (li) { var hit = !q || li.textContent.toLowerCase().indexOf(q) >= 0; li.hidden = !hit; if (hit) shown++; });
+      // each heading counts what the search left of its group ("1 of 23"), and its plain total again once the box is empty
+      document.querySelectorAll(".today-list .today-group").forEach(function (h) {
+        var left = items.filter(function (li) { return !li.hidden && li.dataset.group === h.dataset.group; }).length, n = h.querySelector("span");
+        h.hidden = left === 0;
+        n.textContent = q ? left + " of " + n.dataset.total : n.dataset.total;
+      });
+      var none = document.querySelector(".today-list .today-none");
+      none.hidden = shown > 0;
+      none.textContent = 'No work matches "' + find.value.trim() + '".';
+      found.textContent = q ? shown + " of " + items.length : "";
+      var cur = document.querySelector(".today-list a[aria-current]"), first = items.filter(function (li) { return !li.hidden; })[0];
+      if (first && (!cur || cur.closest("li").hidden)) {
+        var y = scrollY;
+        location.replace(first.querySelector("a").getAttribute("href"));      // the open item follows the first shown row
+        scrollTo(0, y); find.focus({ preventScroll: true });                   // the page stays put and typing goes on in the box
+      }
+      if (!q) mark();                                                          // a cleared box brings the open item's row back into view
+    }
+    // Back or Forward can open an item the search has hidden: the search is cleared so its row shows again
+    addEventListener("hashchange", function () { var cur = document.querySelector(".today-list a[aria-current]"); if (cur && cur.closest("li").hidden) { find.value = ""; filter(); } });
+    find.addEventListener("input", filter);
+    find.addEventListener("keydown", function (e) { if (e.key === "Escape" && find.value) { find.value = ""; filter(); } });
   })();
   </script>
 </section>
@@ -110,7 +151,7 @@
     <p class="muted">{{ c.why|upfirst }}{{ '' if c.why.endswith('.') else '.' }} <a href="/messages?case={{ c.n }}">Open the message</a></p>
   </article>
   {% else %}
-  <p class="muted">Nothing is waiting for staff.</p>
+  <p class="muted">No tenant message has been handed to staff.</p>
   {% endfor %}
 </section>
 

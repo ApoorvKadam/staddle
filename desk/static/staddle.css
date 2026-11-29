@@ -1651,12 +1651,25 @@ body.fms .fms-line > h3:first-child { margin: 0 0 8px; font-size: 1.0625rem; }  
 body.fms .fms-wide { border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
 body.fms .fms-line > p:first-of-type a:hover { text-decoration: underline; }
 body.fms .fms-section > h2, body.fms .fms-page > section > h2 { font-size: 1.5rem; }
-body.fms .today-work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); align-items: start; }
+body.fms .today-work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--s3); align-items: start; }
 body.fms .today-list { max-height: calc(100vh - 110px); overflow-y: auto; scrollbar-width: thin; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
 body.fms .today-list li:first-child { border-top: 0; }
-body.fms .today-list li a { grid-template-columns: minmax(0, 1fr) 9rem 4.5rem 5.5rem; gap: var(--s3); padding: 10px 16px; }
-body.fms .today-list li a[aria-current] { background: var(--band); }
-body.fms .today-detail { position: sticky; top: 76px; }
+body.fms .today-list li a { grid-template-columns: minmax(0, 1fr) 9rem 5.5rem; gap: var(--s3); padding: 10px 16px; }
+/* the list's groups: a heading with its count that stays at the top of the list while its rows scroll; the search sits above the list */
+body.fms .today-list .today-group { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: var(--s2); padding: 9px 16px 7px; border-top: 0; border-bottom: 1px solid var(--rule); background: var(--band); }
+body.fms .today-group h3 { margin: 0; font-family: inherit; font-size: var(--t-sm); font-weight: 600; letter-spacing: 0; color: var(--ink-2); }
+body.fms .today-group span { font-size: var(--t-sm); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+body.fms .today-list .today-none { padding: 14px 16px; color: var(--ink-3); }
+body.fms .today-list li[hidden] { display: none; }
+body.fms .today-find { grid-column: 1; display: flex; align-items: center; gap: var(--s3); }
+body.fms .today-work:has(.today-find) { margin-top: var(--s3); }
+body.fms #work { scroll-margin-top: 72px; }      /* a link to the list lands with its views below the bar */
+body.fms .today-find span:empty { display: none; }
+body.fms .today-find input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--frame); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; }
+body.fms .today-find input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+body.fms .today-find span { font-size: var(--t-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+body.fms .today-list li a[aria-current] { background: color-mix(in srgb, var(--accent) 7%, var(--card)); box-shadow: inset 3px 0 0 var(--accent); }
+body.fms .today-detail { position: sticky; top: 76px; grid-column: 2; grid-row: 1 / span 2; }
 body.fms .today-detail > .fms-line { display: none; margin: 0; padding: 20px 22px; box-shadow: var(--shadow); }
 body.fms .today-detail > .fms-line:has(:target), body.fms .today-detail > .fms-line:target { display: block; }      /* Home links to an item's inner id or to the first card of a kind */
 body.fms .today-detail:not(:has(:target)) > .fms-line:first-of-type { display: block; }
@@ -1678,6 +1691,8 @@ body.fms .fms-tabline-side { width: 4px; border: 1.5px solid var(--on-dark); bor
   :root:has(body.fms)::view-transition-group(*.fms-tabline) { animation-duration: 260ms; animation-timing-function: var(--ease); }
   :root:has(body.fms)::view-transition-group(fms-tabline-side) { animation-duration: 200ms; }
   :root:has(body.fms)::view-transition-old(*.fms-tabline) { animation: none; opacity: 0; }
+  /* anything from the page before with nothing to become here (the sign-in card, the public header) goes at once */
+  :root:has(body.fms)::view-transition-old(*):only-child { animation: none; opacity: 0; }
   :root:has(body.fms)::view-transition-new(*.fms-tabline) { animation: none; }
   /* the edge in front leads: the line stretches toward the new tab, then the back edge catches up */
   :root:active-view-transition-type(top-right)::view-transition-image-pair(fms-tabline-top), :root:active-view-transition-type(sub-right)::view-transition-image-pair(*.fms-sub-tabline) { animation: bar-stretch-x 260ms var(--ease) both; transform-origin: left center; }
@@ -1692,7 +1707,7 @@ body.fms .fms-tabline-side { width: 4px; border: 1.5px solid var(--on-dark); bor
   body.fms .desk-needs { grid-column: auto; }
   body.fms .today-work { grid-template-columns: minmax(0, 1fr); }
   body.fms .today-list { max-height: 44vh; }
-  body.fms .today-detail { position: static; }
+  body.fms .today-detail { position: static; grid-column: auto; grid-row: auto; }
   body.fms .fms-date { display: none; }
 }
 @media (max-width: 56rem) {

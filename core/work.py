@@ -155,6 +155,23 @@ def _overlocks(b: Books, now: datetime, today: date) -> list[Cond]:
                             x.unit, x.tenant, x.id))
     return out
 
+def _lien_steps(b: Books, now: datetime, today: date) -> list[Cond]:
+    """A unit due for lien eligibility on the owner's schedule, then its lien file to open: the same checks the tenant page's two
+    buttons pass, so Today and Collections never disagree on who is ready for a lien."""
+    st, out = col.state(b), []
+    for x in b.leases.values():
+        where, why = col.step_state(b, x.id, "lien", now)
+        if where == "eligible":
+            late = col.days_past_due(b, x.id, now) - st.schedule["lien_days"]
+            out.append(Cond(f"lien:due:{x.id}", "lien", x.id, "lien eligibility", "Lien eligibility due", why[:1].upper() + why[1:],
+                            "Lien eligibility is flagged on the unit; flagging opens no lien file and sends no notice.", OFFICE, date.fromordinal(today.toordinal() - late), "act",
+                            x.unit, x.tenant, x.id))
+        elif where == "recorded" and not liens.active_case(b, x.id) and (due := col.step_state(b, x.id, "lien", now, ignore_recorded=True))[0] == "eligible":
+            out.append(Cond(f"lien:open:{x.id}", "lien", x.id, "open lien file", "Lien file to open",
+                            f"Flagged lien-eligible, and no lien file is open yet: {due[1]}", "A lien file is opened for the unit.", OFFICE,
+                            local(st.liens[x.id]["at"]).date(), "act", x.unit, x.tenant, x.id))
+    return out
+
 
 def _renting(b: Books, rent: renting.Rent, now: datetime, today: date) -> list[Cond]:
     out, year = [], today.year
@@ -423,7 +440,7 @@ def _street_rates(b: Books) -> list[Cond]:
 def conditions(b: Books, rent: renting.Rent, now: datetime) -> dict[str, Cond]:
     """Everything staff have to do right now, by key, read off the books and the renting records."""
     today = local(now).date()
-    return {c.key: c for c in _collections(b, today) + _overlocks(b, now, today) + _renting(b, rent, now, today) + _walk(b, rent, now) + _maintenance(rent)
+    return {c.key: c for c in _collections(b, today) + _overlocks(b, now, today) + _lien_steps(b, now, today) + _renting(b, rent, now, today) + _walk(b, rent, now) + _maintenance(rent)
             + _street_rates(b) + _protection(b, today) + _lien_evidence(b) + _legal_stops(b) + _leads(b, rent, now) + _shop(b)}
 
 
