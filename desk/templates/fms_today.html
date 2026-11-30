@@ -106,7 +106,7 @@
       rows.forEach(function (a) { if (decodeURIComponent(a.getAttribute("href")) === open) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });      // "true", not empty: an empty aria-current means not current
       var cur = document.querySelector(".today-list a[aria-current]");
       // the group's heading sticks at the top of the list, so the row is brought in below it
-      if (cur) { var list = cur.closest(".today-list"), head = list.querySelector(".today-group:not([hidden])"), off = head ? head.offsetHeight : 0, r = cur.getBoundingClientRect(), b = list.getBoundingClientRect(); if (r.top < b.top + off || r.bottom > b.bottom) list.scrollTop += r.top - b.top - off - 8; }
+      if (cur) { var list = cur.closest(".today-list"), head = list.querySelector(".today-group:not([hidden])"), off = head ? head.offsetHeight : 0, r = cur.getBoundingClientRect(), b = list.getBoundingClientRect(), z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; if (r.top < b.top + off * z || r.bottom > b.bottom) list.scrollTop += (r.top - b.top) / z - off - 8; }
     }
     mark(); addEventListener("hashchange", mark);
     // find in the list: rows that do not match are hidden, a group with none left loses its heading, and the open item is always a shown row
