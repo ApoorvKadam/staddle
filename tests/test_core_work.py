@@ -67,7 +67,7 @@ def test_a_fresh_copy_lists_the_years_own_work_and_changes_no_money():
     breached = [i for i in got.values() if i.source == "collections"]
     assert [(i.kind, i.role, i.state) for i in breached] == [("plan breached", "office_manager", "open")]
     due = [i for i in got.values() if i.kind == "overlock"]
-    assert len(due) == 12 and all(i.role == "office_manager" and i.closes and i.why for i in due)
+    assert len(due) == 11 and all(i.role == "office_manager" and i.closes and i.why for i in due)
     assert sum(owed.values()) == 299600 and sum(1 for v in owed.values() if v) == 23          # the year's figures: 23 tenants owe $2,996.00
     assert work.sweep(store, STREAM, AT) == len(got)                                          # one record opened for each
     after = store.books(STREAM)

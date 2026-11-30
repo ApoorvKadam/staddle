@@ -15,6 +15,13 @@ def step(c, url: str, page: str, **data):
     return c.post(url.rstrip("/") + "/collections", data={"token": token(page), **data}, follow_redirects=False)
 
 
+def overlock_due(c):
+    """The first tenant Today lists with an overlock due, as (their record's address, their name)."""
+    page = c.get("/today").text
+    card = next(a for a in re.findall(r'(?s)<article class="fms-line".*?</article>', page) if "Overlock due" in seen(a))
+    return re.search(r'href="(/tenants/[^"#]+)#collections">([^<]+)</a>', card).groups()
+
+
 def test_today_lists_the_breached_plan_and_an_acknowledgement_does_not_close_it(fms_url, sim):
     app = site(fms_url)
     with sign_in(app) as c, sign_in(app) as other:
@@ -82,7 +89,7 @@ def test_a_held_overlock_is_refused_once_and_a_due_one_is_recorded_and_lifted_on
         step(c, iris, page, action="overlock", lease=lease)                    # tried anyway: the gate refuses it
         assert "Nothing changed. The tenant's payment plan is in good standing." in seen(c.get(iris).text)
         assert "Nothing changed" not in seen(c.get(iris).text)                 # said once
-        tom = record_of(c, "Tom Becker")
+        tom, _ = overlock_due(c)      # Tom Becker is overlocked by the seed before his lien file opens
         page = c.get(tom).text
         text = seen(page)
         assert "days past due; the owner's schedule says 10" in text and "Record an overlock" in text
@@ -101,7 +108,7 @@ def test_a_held_overlock_is_refused_once_and_a_due_one_is_recorded_and_lifted_on
 
 def test_staff_grant_and_revoke_an_exemption_that_holds_the_overlock(fms_url, sim):
     with sign_in(site(fms_url)) as c:
-        tom = record_of(c, "Tom Becker")
+        tom, _ = overlock_due(c)      # Tom Becker is overlocked by the seed before his lien file opens
         page = c.get(tom).text
         lease = re.search(r'<option value="([A-Z0-9]+)">Unit', page).group(1)
         step(c, tom, page, action="grant_exemption", lease=lease, scope_overlock="1", reason="In hospital until the 24th", until="2026-11-24")
@@ -175,21 +182,34 @@ def test_today_lists_every_due_overlock_and_records_one_from_the_list(fms_url, s
         page = c.get("/today").text
         text = seen(page)
         # each item counted once, as its card: the queue beside the cards repeats each title
-        assert sum(1 for a in re.findall(r'(?s)<article class="fms-line".*?</article>', page) if "Overlock due" in seen(a)) == 12
+        cards = [a for a in re.findall(r'(?s)<article class="fms-line".*?</article>', page) if "Overlock due" in seen(a)]
+        assert len(cards) == 11
         due = re.findall(r'name="lease" value="([A-Z0-9]+)"><input type="hidden" name="next" value="today">', page)
         assert len(due) >= 2
         section = lambda t: t.split("Work for staff")[1].split("Handed to staff")[0]
-        assert "Tom Becker" in section(text) and "Record an overlock" in section(text)
+        assert "Record an overlock" in section(text)
         assert "Iris Nolan" not in section(text)     # held by her plan
+        assert not [a for a in cards if "Tom Becker" in seen(a)]      # his unit was overlocked before his lien file was opened
         home = seen(c.get("/home").text)
         assert f"{len(due)} overlocks due on the owner's schedule" in home
-        tom = record_of(c, "Tom Becker").rstrip("/")
-        lease = re.search(r'>Tom Becker</a>.*?name="lease" value="([A-Z0-9]+)"', page, re.S).group(1)
-        r = c.post(tom + "/collections", data={"token": token(page), "action": "overlock", "lease": lease, "next": "today"}, follow_redirects=False)
+        url, name = re.search(r'href="(/tenants/[^"#]+)#collections">([^<]+)</a>', cards[0]).groups()
+        lease = re.search(r'name="lease" value="([A-Z0-9]+)"', cards[0]).group(1)
+        r = c.post(url + "/collections", data={"token": token(page), "action": "overlock", "lease": lease, "next": "today"}, follow_redirects=False)
         assert (r.status_code, r.headers["location"]) == (303, "/today#overlocks")
         after_page = c.get("/today").text
-        after = seen(after_page)
-        # Tom's overlock row is gone; his open lien file keeps its own row
-        assert not [a for a in after_page.split('<article class="fms-line"')[1:] if "Tom Becker" in seen(a) and "Overlock due" in seen(a)] and "Nothing changed" not in after
+        assert not [a for a in after_page.split('<article class="fms-line"')[1:] if name in seen(a) and "Overlock due" in seen(a)]
+        assert "Nothing changed" not in seen(after_page)
         assert f"{len(due) - 1} overlock" in seen(c.get("/home").text)
-        assert "Recorded Since" in seen(c.get(tom).text)
+        assert "Recorded Since" in seen(c.get(url).text)
+
+
+def test_toms_unit_is_overlocked_before_his_lien_file_is_opened(fms_url, sim):
+    from datetime import datetime
+
+    with sign_in(site(fms_url)) as c:
+        row = next(seen(r) for r in re.findall(r"(?s)<tr>.*?</tr>", c.get("/collections").text) if "Tom Becker" in seen(r))
+        locked, flagged = re.search(r"Overlock: recorded Since (\w+ \d+), by staff Lien eligibility: recorded Since (\w+ \d+)", row).groups()
+        assert datetime.strptime(locked + " 2026", "%b %d %Y") < datetime.strptime(flagged + " 2026", "%b %d %Y")
+        today = c.get("/today").text
+        assert not [a for a in today.split('<article class="fms-line"')[1:] if "Tom Becker" in seen(a) and "Overlock due" in seen(a)]
+        assert [a for a in today.split('<article class="fms-line"')[1:] if "Tom Becker" in seen(a) and "Lien address to record" in seen(a)]
