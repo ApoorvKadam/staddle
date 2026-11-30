@@ -164,7 +164,7 @@
 </section>
 {% endif %}
 
-{% set closed = cases|rejectattr('handed')|list|length %}{% set unread = waiting|length %}
+{% set closed = cases|rejectattr('handed')|rejectattr('waits')|list|length %}{% set unread = waiting|length %}
 <section class="fms-section" aria-labelledby="h-closed">
   <h2 id="h-closed">Closed by {{ agent }}</h2>
   <p class="muted">{% if closed %}{{ agent }} closed {{ closed }} message{{ 's' if closed != 1 }} on this copy.{% else %}{{ agent }} has not closed a message on this copy yet.{% endif %}
